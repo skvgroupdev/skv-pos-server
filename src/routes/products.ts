@@ -23,6 +23,8 @@ router.get("/", requireRoles(["SHOP_ADMIN", "CASHIER", "STOCK_KEEPER"]), async (
       catalogCode,
       catalogPage,
       catalogNumber,
+      updatedFrom,
+      updatedTo,
     } = req.query;
 
     const result = await ProductService.getProducts(
@@ -42,6 +44,8 @@ router.get("/", requireRoles(["SHOP_ADMIN", "CASHIER", "STOCK_KEEPER"]), async (
          catalogCode: catalogCode as string,
          catalogPage: catalogPage as string,
          catalogNumber: catalogNumber as string,
+         updatedFrom: updatedFrom as string,
+         updatedTo: updatedTo as string,
       }
     );
     res.json(result);
@@ -158,7 +162,18 @@ router.get("/transactions/all", requireRoles(["SHOP_ADMIN", "STOCK_KEEPER"]), as
 router.post("/:id/stock", requireRoles(["SHOP_ADMIN", "STOCK_KEEPER"]), async (req: Request, res: Response) => {
     try {
         const authReq = req as AuthRequest;
-        const { adjustment, type, note, cost } = req.body;
+        const { adjustment, countedStock, type, note, cost } = req.body;
+
+        // ໂໝດນັບສາງ — ສົ່ງຈຳນວນຈິງມາເລີຍ, ໝາຍເຫຕຸບໍ່ບັງຄັບ
+        if (countedStock !== undefined) {
+          const counted = await ProductService.countStock(
+            authReq.user!.tenantId,
+            req.params.id as string,
+            { countedStock, note, processedBy: authReq.user!.userId }
+          );
+          return res.json(counted);
+        }
+
         if (!note?.trim()) return res.status(400).json({ error: "Stock adjustment reason is required" });
         if (!["IN_PURCHASE", "OUT_DAMAGE", "ADJUST"].includes(type)) {
           return res.status(400).json({ error: "Invalid manual stock adjustment type" });

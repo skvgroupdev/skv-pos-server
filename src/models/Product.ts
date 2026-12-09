@@ -85,5 +85,7 @@ ProductSchema.index({
 ProductSchema.index({ tenantId: 1, sku: 1 });
 ProductSchema.index({ tenantId: 1, barcode: 1 }, { unique: true });
 ProductSchema.index({ tenantId: 1, "catalog.page": 1, "catalog.number": 1 });
+// ຮອງຮັບຕົວກອງ "ແກ້ໄຂວັນນີ້"
+ProductSchema.index({ tenantId: 1, updatedAt: -1 });
 
 export default mongoose.model<IProduct>("Product", ProductSchema);

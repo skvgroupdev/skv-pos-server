@@ -41,6 +41,8 @@ export class ProductService {
       catalogCode?: string;
       catalogPage?: string;
       catalogNumber?: string;
+      updatedFrom?: string;
+      updatedTo?: string;
     }
   ) {
     const skip = (page - 1) * limit;
@@ -103,12 +105,23 @@ export class ProductService {
       if (filters.catalogCode) query['catalog.code'] = { $regex: filters.catalogCode, $options: 'i' };
       if (filters.catalogPage) query['catalog.page'] = { $regex: filters.catalogPage, $options: 'i' };
       if (filters.catalogNumber) query['catalog.number'] = { $regex: filters.catalogNumber, $options: 'i' };
+
+      // ຊ່ວງເວລາທີ່ຖືກແກ້ໄຂ (client ສົ່ງເປັນ ISO ຕາມ timezone ຂອງຜູ້ໃຊ້)
+      const updatedFrom = filters.updatedFrom ? new Date(filters.updatedFrom) : undefined;
+      const updatedTo = filters.updatedTo ? new Date(filters.updatedTo) : undefined;
+      const updatedAt: any = {};
+      if (updatedFrom && !isNaN(updatedFrom.getTime())) updatedAt.$gte = updatedFrom;
+      if (updatedTo && !isNaN(updatedTo.getTime())) updatedAt.$lte = updatedTo;
+      if (Object.keys(updatedAt).length > 0) query.updatedAt = updatedAt;
     }
 
     let sortOption: any = { soldCount: -1, createdAt: -1 };
 
     if (filters?.sort) {
       switch (filters.sort) {
+        case 'recently_updated':
+          sortOption = { updatedAt: -1 };
+          break;
         case 'newest':
           sortOption = { createdAt: -1 };
           break;
@@ -334,6 +347,51 @@ export class ProductService {
     }
 
     return product;
+  }
+
+  /**
+   * ນັບສາງ — ຕັ້ງຈຳນວນຈິງທີ່ນັບໄດ້ໂດຍກົງ (ບໍ່ຕ້ອງບວກ/ລົບ).
+   * ບັນທຶກປະຫວັດເປັນ ADJUST ຕາມຜົນຕ່າງ. ໝາຍເຫຕຸບໍ່ບັງຄັບ.
+   */
+  static async countStock(
+    tenantId: string,
+    productId: string,
+    data: { countedStock: number; note?: string; processedBy: string }
+  ) {
+    const countedStock = Number(data.countedStock);
+    if (!Number.isFinite(countedStock) || countedStock < 0) throw new Error("Invalid counted stock");
+
+    const session = await mongoose.startSession();
+    try {
+      let updatedProduct: any;
+      await session.withTransaction(async () => {
+        const product = await Product.findOne({ _id: productId, tenantId }).session(session);
+        if (!product) throw new Error("Product not found");
+
+        const diff = countedStock - product.stock;
+        if (diff === 0) {
+          updatedProduct = product;
+          return;
+        }
+
+        await InventoryTransaction.create([{
+          tenantId: tenantId as any,
+          productId: productId as any,
+          type: "ADJUST" as any,
+          quantity: diff,
+          cost: product.costPrice,
+          note: data.note?.trim() || "ປັບຈຳນວນຕາມການນັບສາງ",
+          processedBy: data.processedBy,
+          date: new Date(),
+        }], { session });
+
+        product.stock = countedStock;
+        updatedProduct = await product.save({ session });
+      });
+      return updatedProduct;
+    } finally {
+      await session.endSession();
+    }
   }
 
   static async adjustStock(
