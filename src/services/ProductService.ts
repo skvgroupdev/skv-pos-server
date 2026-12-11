@@ -1,7 +1,7 @@
 import Product, { IProduct } from "../models/Product";
 import InventoryTransaction from "../models/InventoryTransaction";
 import mongoose from "mongoose";
-import { deleteProductImagesFromS3 } from "./uploadService";
+import { deleteProductImagesFromCloudinary } from "./cloudinaryService";
 
 export class ProductService {
   static async createProduct(tenantId: string, data: Partial<IProduct>) {
@@ -324,9 +324,9 @@ export class ProductService {
       });
 
       try {
-        await deleteProductImagesFromS3(oldProduct, nextImageUrls);
+        await deleteProductImagesFromCloudinary(oldProduct, nextImageUrls);
       } catch (error) {
-        console.error("Failed to delete old product images from S3:", error);
+        console.error("Failed to delete old product images from Cloudinary:", error);
       }
     }
 
@@ -341,9 +341,9 @@ export class ProductService {
     if (!product) throw new Error("Product not found");
 
     try {
-      await deleteProductImagesFromS3(product);
+      await deleteProductImagesFromCloudinary(product);
     } catch (error) {
-      console.error("Failed to delete product images from S3:", error);
+      console.error("Failed to delete product images from Cloudinary:", error);
     }
 
     return product;

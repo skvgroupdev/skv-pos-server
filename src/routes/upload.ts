@@ -1,6 +1,6 @@
 import express from "express";
 import multer from "multer";
-import { uploadProductImageSetToS3, uploadToS3 } from "../services/uploadService";
+import { uploadProductImageSetToCloudinary, uploadToCloudinary } from "../services/cloudinaryService";
 import { authMiddleware, AuthRequest, requireRoles } from "../middleware/authMiddleware";
 import Tenant from "../models/Tenant";
 
@@ -15,7 +15,7 @@ router.post("/", authMiddleware, requireRoles(["SHOP_ADMIN", "STOCK_KEEPER"]), u
             return res.status(400).json({ message: "No file uploaded" });
         }
 
-        const imageUrl = await uploadToS3(file);
+        const imageUrl = await uploadToCloudinary(file);
         res.status(200).json({ url: imageUrl });
     } catch (error) {
         console.error("Upload error:", error);
@@ -41,8 +41,8 @@ router.post("/products", authMiddleware, upload.single("file"), async (req, res)
         }
 
         const tenantName = tenant.shopName || tenant.name;
-        const imageUrls = await uploadProductImageSetToS3(file, {
-            folder: "pos/products",
+        const imageUrls = await uploadProductImageSetToCloudinary(file, {
+            folder: "skv-pos/products",
             namePrefix: tenantName,
         });
 
