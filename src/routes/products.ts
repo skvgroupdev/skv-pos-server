@@ -46,6 +46,7 @@ router.get("/", requireRoles(["SHOP_ADMIN", "CASHIER", "STOCK_KEEPER"]), async (
          catalogNumber: catalogNumber as string,
          updatedFrom: updatedFrom as string,
          updatedTo: updatedTo as string,
+         barcode: typeof req.query.barcode === "string" ? req.query.barcode : undefined,
       }
     );
     res.json(result);

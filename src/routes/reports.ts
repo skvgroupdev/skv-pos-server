@@ -1268,7 +1268,7 @@ router.get("/inventory-valuation", async (req: Request, res: Response) => {
                     totalItems: { $sum: 1 },
                     lowStockCount: {
                         $sum: {
-                            $cond: [{ $and: [{ $gt: ["$stock", 0] }, { $gt: ["$minStock", 0] }, { $lt: ["$stock", "$minStock"] }] }, 1, 0]
+                            $cond: [{ $and: [{ $gt: ["$stock", 0] }, { $gt: ["$minStock", 0] }, { $lte: ["$stock", "$minStock"] }] }, 1, 0]
                         }
                     }
                 }
@@ -1441,7 +1441,7 @@ router.get("/product-performance", async (req: Request, res: Response) => {
                     avgPrice: 1,
                     stockStatus: {
                         $cond: [
-                            { $and: [{ $gt: ["$productInfo.stock", 0] }, { $gt: ["$productInfo.minStock", 0] }, { $lt: ["$productInfo.stock", "$productInfo.minStock"] }] },
+                            { $and: [{ $gt: ["$productInfo.stock", 0] }, { $gt: ["$productInfo.minStock", 0] }, { $lte: ["$productInfo.stock", "$productInfo.minStock"] }] },
                             "low",
                             "normal"
                         ]
@@ -1549,7 +1549,7 @@ router.get("/low-stock-products", async (req: Request, res: Response) => {
 
         const lowStockProducts = await Product.find({
             tenantId,
-            $expr: { $and: [{ $gt: ["$stock", 0] }, { $gt: ["$minStock", 0] }, { $lt: ["$stock", "$minStock"] }] }
+            $expr: { $and: [{ $gt: ["$stock", 0] }, { $gt: ["$minStock", 0] }, { $lte: ["$stock", "$minStock"] }] }
         })
             .select('name category stock minStock costPrice sellPrice supplier brand')
             .sort({ stock: 1 })

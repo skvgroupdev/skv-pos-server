@@ -124,15 +124,26 @@ export const checkout = async (input: CheckoutInput) => {
 
       for (const item of cart.items) {
         const product = item.product as any;
+        // ກວດສອບກັບ stock ຈິງເທົ່ານັ້ນ (ແຫຼ່ງຂໍ້ມູນທີ່ຖືກຕ້ອງ). reservedStock ເປັນພຽງ
+        // ຕົວເລກຊ່ວຍກັນການຈອງຊ້ອນຕອນເພີ່ມເຂົ້າກະຕ່າ ບໍ່ຄວນໃຊ້ບລັອກການຂາຍຕອນຊຳລະ —
+        // ຖ້າມັນບໍ່ກົງກັນ (ຈາກການປັບ stock ມືຫຼືກະຕ່າເກົ່າທີ່ຄ້າງ) ຈະເຮັດໃຫ້ຂາຍອັນສຸດທ້າຍບໍ່ໄດ້.
         const stockResult = await Product.updateOne(
           {
             _id: product._id,
             tenantId: input.tenantId,
             stock: { $gte: item.quantity },
-            reservedStock: { $gte: item.quantity },
           },
-          { $inc: { stock: -item.quantity, reservedStock: -item.quantity, soldCount: item.quantity } },
-          { session }
+          [
+            {
+              $set: {
+                stock: { $subtract: ["$stock", item.quantity] },
+                reservedStock: { $max: [0, { $subtract: [{ $ifNull: ["$reservedStock", 0] }, item.quantity] }] },
+                soldCount: { $add: [{ $ifNull: ["$soldCount", 0] }, item.quantity] },
+              },
+            },
+          ],
+          // Mongoose 9 ບໍ່ຮັບ update ແບບ pipeline ຖ້າບໍ່ເປີດ option ນີ້
+          { session, updatePipeline: true }
         );
         if (stockResult.modifiedCount === 0) {
           throw new CheckoutError(`Stock not available for ${product.name}`);

@@ -43,6 +43,7 @@ export class ProductService {
       catalogNumber?: string;
       updatedFrom?: string;
       updatedTo?: string;
+      barcode?: string; // ຕົງທຸກຕົວອັກສອນ (ໃຊ້ຕອນຍິງບາໂຄດ)
     }
   ) {
     const skip = (page - 1) * limit;
@@ -87,7 +88,7 @@ export class ProductService {
             $and: [
               { $gt: ["$stock", 0] },
               { $gt: ["$minStock", 0] },
-              { $lt: ["$stock", "$minStock"] },
+              { $lte: ["$stock", "$minStock"] },
             ],
           };
         } else if (filters.stockLevel === "out") {
@@ -99,6 +100,8 @@ export class ProductService {
         if (filters.minPrice) query.sellPrice.$gte = Number(filters.minPrice);
         if (filters.maxPrice) query.sellPrice.$lte = Number(filters.maxPrice);
       }
+
+      if (filters.barcode) query.barcode = filters.barcode;
 
       // Catalog Filters
       if (filters.catalogNo) query['catalog.No'] = { $regex: filters.catalogNo, $options: 'i' };
@@ -157,7 +160,7 @@ export class ProductService {
                   $and: [
                     { $gt: ["$stock", 0] },
                     { $gt: ["$minStock", 0] },
-                    { $lt: ["$stock", "$minStock"] },
+                    { $lte: ["$stock", "$minStock"] },
                   ],
                 },
                 1,

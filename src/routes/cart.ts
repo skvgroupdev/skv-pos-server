@@ -134,7 +134,31 @@ router.post("/add", async (req: Request, res: Response) => {
                 if (product.status !== "active") {
                     return res.status(400).json({ error: "Product is inactive and cannot be sold" });
                 }
-                return res.status(400).json({ error: "Stock not available (Reserved by others)" });
+
+                // ບອກວ່າສິນຄ້ານີ້ຖືກຈອງຢູ່ໃນກະຕ່າຂອງໃຜແດ່ ເພື່ອໃຫ້ພະນັກງານຕາມຫາ/ລ້າງກະຕ່າທີ່ຄ້າງໄດ້ໄວຂຶ້ນ
+                const holderCarts = await Cart.find({
+                    tenantId: authReq.user!.tenantId,
+                    "items.product": productId,
+                }).populate("userId", "username");
+
+                const holderLines = holderCarts
+                    .map((holderCart: any) => {
+                        const heldQty = holderCart.items
+                            .filter((i: any) => i.product.toString() === productId)
+                            .reduce((sum: number, i: any) => sum + i.quantity, 0);
+                        if (heldQty <= 0) return null;
+                        const isOwnCart = holderCart._id.toString() === cartId;
+                        const who = isOwnCart
+                            ? `ກະຕ່າ "${holderCart.name}" ຂອງທ່ານເອງ`
+                            : `ກະຕ່າຂອງ ${holderCart.userId?.username || "ບໍ່ຮູ້ຊື່"} (${holderCart.name})`;
+                        return `${who}: ${heldQty} ອັນ`;
+                    })
+                    .filter(Boolean);
+
+                const available = Math.max(0, product.stock - (product.reservedStock || 0));
+                const detail = holderLines.length > 0 ? ` ຖືກຈອງຢູ່ທີ່ — ${holderLines.join(", ")}` : "";
+
+                return res.status(400).json({ error: `ສິນຄ້າບໍ່ພໍ (ເຫຼືອວ່າງ ${available} ອັນ).${detail}` });
             }
 
             reservedQuantity = quantityDelta;
