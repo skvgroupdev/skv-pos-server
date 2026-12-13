@@ -43,7 +43,7 @@ export class ProductService {
       catalogNumber?: string;
       updatedFrom?: string;
       updatedTo?: string;
-      barcode?: string; // ຕົງທຸກຕົວອັກສອນ (ໃຊ້ຕອນຍິງບາໂຄດ)
+      barcode?: string; // ຕົງທັງລະຫັດ ບໍ່ສົນໂຕພິມນ້ອຍ/ໃຫຍ່ (ໃຊ້ຕອນຍິງບາໂຄດ)
     }
   ) {
     const skip = (page - 1) * limit;
@@ -101,7 +101,10 @@ export class ProductService {
         if (filters.maxPrice) query.sellPrice.$lte = Number(filters.maxPrice);
       }
 
-      if (filters.barcode) query.barcode = filters.barcode;
+      if (filters.barcode) {
+        const escapedBarcode = filters.barcode.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+        query.barcode = { $regex: `^${escapedBarcode}$`, $options: "i" };
+      }
 
       // Catalog Filters
       if (filters.catalogNo) query['catalog.No'] = { $regex: filters.catalogNo, $options: 'i' };
